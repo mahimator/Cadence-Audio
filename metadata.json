@@ -1,0 +1,6 @@
+{
+  "name": "Cadence",
+  "description": "A refined local lossless music player for macOS with folder browsing, album detail views, synced LRC lyrics, and a 10-band CoreAudio equalizer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
