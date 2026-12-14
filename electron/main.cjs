@@ -303,6 +303,14 @@ function registerIpc() {
     publishLibrary();
     return library;
   });
+  ipcMain.handle('library:set-favorite', async (_event, trackId, favorite) => {
+    const track = library.tracks.find(item => item.id === trackId);
+    if (!track) throw new Error('Track is not in the library');
+    track.favorite = Boolean(favorite);
+    await saveLibrary();
+    publishLibrary();
+    return library;
+  });
   ipcMain.handle('library:remove-folder', async (_event, folderId) => {
     const folder = library.folders.find(item => item.id === folderId);
     if (!folder) return library;
