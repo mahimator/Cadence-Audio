@@ -424,8 +424,8 @@ app.whenReady().then(async () => {
     }
   });
   registerIpc();
-  await restoreWatchers();
   createWindow();
+  void restoreWatchers();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
