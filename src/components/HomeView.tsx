@@ -108,10 +108,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {filteredTracks.length === 0 ? (
           <div className="p-gutter-xl rounded-lg bg-dark-surface-container border border-dark-outline-variant/30 text-center flex flex-col items-center gap-gutter-sm">
             <span className="font-title text-title-md text-dark-on-surface">
-              No matching tracks found
+              {tracks.length === 0 ? 'Your library is empty' : 'No matching tracks found'}
             </span>
             <p className="font-body text-body-sm text-dark-on-surface-variant">
-              Try clearing your search filter or selecting All Folders.
+              {tracks.length === 0 ? 'Use Add Folder in the sidebar to index your purchased FLAC and other local audio files.' : 'Try clearing your search filter or selecting All Folders.'}
             </p>
           </div>
         ) : (
