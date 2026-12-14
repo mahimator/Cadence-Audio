@@ -18,7 +18,6 @@ import {
   INITIAL_ALBUMS,
   INITIAL_TRACKS,
   INITIAL_WATCHED_FOLDERS,
-  OUTPUT_DEVICES,
 } from './data/catalog';
 import {
   Album,
@@ -81,9 +80,9 @@ export default function App() {
   const audioUnlockedRef = useRef<boolean>(false);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>({
-    outputDevice: OUTPUT_DEVICES[0],
-    exclusiveHogMode: true,
-    gaplessPlayback: true,
+    outputDevice: 'System Default',
+    exclusiveHogMode: false,
+    gaplessPlayback: false,
     eqPreset: 'Late Night Warmth',
     eqBands: [...EQ_PRESETS[0].bands],
     volume: 78,
