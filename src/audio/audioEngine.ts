@@ -73,9 +73,6 @@ class CadenceAudioEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime((clamped / 100) * 0.5, this.ctx.currentTime, 0.04);
     }
-    if (this.htmlAudio) {
-      this.htmlAudio.volume = clamped / 100;
-    }
   }
 
   public setEqBands(bandsDb: number[]) {
@@ -112,24 +109,39 @@ class CadenceAudioEngine {
     await this.resumeIfSuspended();
     this.stopAll();
 
-    if (track.localObjectUrl) {
+    const localUrl = track.localFilePath && window.cadence
+      ? await window.cadence.getAudioUrl(track.localFilePath)
+      : track.localObjectUrl;
+
+    if (localUrl) {
       this.currentMode = 'file';
       if (!this.htmlAudio) {
         this.htmlAudio = new Audio();
         this.htmlAudio.crossOrigin = 'anonymous';
+        this.htmlAudio.preload = 'auto';
         const ctx = this.ensureContext();
         if (ctx && this.eqFilters.length > 0) {
           this.mediaSource = ctx.createMediaElementSource(this.htmlAudio);
           this.mediaSource.connect(this.eqFilters[0]);
         }
       }
-      this.htmlAudio.src = track.localObjectUrl;
-      this.htmlAudio.currentTime = seekSec;
-      try {
-        await this.htmlAudio.play();
-      } catch {
-        // Autoplay blocked until next click
+      this.htmlAudio.src = localUrl;
+      if (seekSec > 0) {
+        await new Promise<void>((resolve) => {
+          if (this.htmlAudio && this.htmlAudio.readyState >= 1) {
+            resolve();
+          } else if (this.htmlAudio) {
+            this.htmlAudio.addEventListener('loadedmetadata', () => resolve(), { once: true });
+            this.htmlAudio.addEventListener('error', () => resolve(), { once: true });
+          } else {
+            resolve();
+          }
+        });
+        if (this.htmlAudio && Number.isFinite(this.htmlAudio.duration)) {
+          this.htmlAudio.currentTime = Math.min(seekSec, this.htmlAudio.duration);
+        }
       }
+      await this.htmlAudio.play();
       return;
     }
 
@@ -203,6 +215,20 @@ class CadenceAudioEngine {
 
     playPulse();
     this.synthTimer = window.setInterval(playPulse, 1450);
+  }
+
+  public getCurrentTime(): number {
+    return this.currentMode === 'file' && this.htmlAudio ? this.htmlAudio.currentTime || 0 : 0;
+  }
+
+  public getDuration(): number {
+    return this.currentMode === 'file' && this.htmlAudio && Number.isFinite(this.htmlAudio.duration)
+      ? this.htmlAudio.duration
+      : 0;
+  }
+
+  public isFileTrack(): boolean {
+    return this.currentMode === 'file';
   }
 
   public seek(sec: number) {
