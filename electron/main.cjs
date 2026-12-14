@@ -411,7 +411,7 @@ app.whenReady().then(async () => {
   protocol.handle('cadence-art', async request => {
     try {
       const filename = path.basename(new URL(request.url).pathname);
-      const match = /^([a-f0-9]{16})\\.(jpg|png|webp|gif)$/.exec(filename);
+      const match = /^([a-f0-9]{16})\.(jpg|png|webp|gif)$/.exec(filename);
       if (!match) return new Response('Not found', { status: 404 });
       const artworkPath = path.join(app.getPath('userData'), 'artwork', filename);
       const stat = await fs.stat(artworkPath);
