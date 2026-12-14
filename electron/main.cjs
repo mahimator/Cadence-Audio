@@ -246,7 +246,7 @@ function publishLibrary() {
 async function watchFolder(folderPath) {
   if (watchers.has(folderPath)) return;
   try {
-    const watcher = fsSync.watch(folderPath, { recursive: process.platform !== 'linux' }, () => {
+    const watcher = fsSync.watch(folderPath, { recursive: true }, () => {
       const prior = scanTimers.get(folderPath);
       if (prior) clearTimeout(prior);
       scanTimers.set(folderPath, setTimeout(async () => {
@@ -379,7 +379,6 @@ function createWindow() {
   mainWindow.webContents.on('will-navigate', (event, destination) => {
     const devOrigin = process.env.CADENCE_DEV_SERVER || '';
     if (devOrigin && destination.startsWith(devOrigin)) return;
-    if (destination.startsWith('file://')) return;
     event.preventDefault();
   });
   if (process.env.CADENCE_DEV_SERVER) {
@@ -431,8 +430,13 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on('window-all-closed', () => {
+app.on('before-quit', () => {
   for (const watcher of watchers.values()) watcher.close();
   watchers.clear();
+  for (const timer of scanTimers.values()) clearTimeout(timer);
+  scanTimers.clear();
+});
+
+app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
