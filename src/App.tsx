@@ -63,7 +63,7 @@ export default function App() {
 
   const [currentTrackId, setCurrentTrackId] = useState<string>(IS_DESKTOP ? '' : INITIAL_TRACKS[0].id);
   const [isPlaying, setIsPlaying] = useState<boolean>(!IS_DESKTOP);
-  const [elapsedSec, setElapsedSec] = useState<number>(108);
+  const [elapsedSec, setElapsedSec] = useState<number>(IS_DESKTOP ? 0 : 108);
   const [shuffleEnabled, setShuffleEnabled] = useState<boolean>(false);
   const [repeatEnabled, setRepeatEnabled] = useState<boolean>(false);
 
@@ -204,6 +204,7 @@ export default function App() {
   );
 
   const handleTogglePlayPause = useCallback(() => {
+    if (tracks.length === 0) { showToast('Add a music folder before starting playback'); return; }
     audioUnlockedRef.current = true;
     setIsPlaying((prev) => {
       const next = !prev;
@@ -219,7 +220,7 @@ export default function App() {
       }
       return next;
     });
-  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec, showToast]);
+  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec, showToast, tracks.length]);
 
   const handleNextTrack = useCallback(() => {
     if (tracks.length === 0) return;
