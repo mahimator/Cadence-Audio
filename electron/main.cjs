@@ -361,7 +361,8 @@ function registerIpc() {
     }
     const absolute = await fs.realpath(requestedPath);
     const allowed = library.folders.some(folder => isInside(folder.path, absolute));
-    if (!allowed || !AUDIO_EXTENSIONS.has(path.extname(absolute).toLowerCase())) {
+    const stat = await fs.stat(absolute);
+    if (!stat.isFile() || !allowed || !AUDIO_EXTENSIONS.has(path.extname(absolute).toLowerCase())) {
       throw new Error('Audio file is outside the indexed library');
     }
     return 'cadence-audio://local/audio?path=' + encodeURIComponent(absolute);
@@ -433,6 +434,7 @@ app.whenReady().then(async () => {
       const allowed = library.folders.some(folder => isInside(folder.path, absolute));
       if (!allowed || !AUDIO_EXTENSIONS.has(path.extname(absolute).toLowerCase())) return new Response('Forbidden', { status: 403 });
       const stat = await fs.stat(absolute);
+      if (!stat.isFile()) return new Response('Not found', { status: 404 });
       const mime = ({ '.flac': 'audio/flac', '.wav': 'audio/wav', '.aiff': 'audio/aiff', '.aif': 'audio/aiff', '.alac': 'audio/mp4', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.aac': 'audio/aac' })[path.extname(absolute).toLowerCase()] || 'application/octet-stream';
       const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
       const range = request.headers.get('range');
