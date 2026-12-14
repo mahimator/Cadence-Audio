@@ -322,9 +322,16 @@ export default function App() {
   };
 
   const handleToggleAlbumFavorite = (albumId: string) => {
-    setAlbums((prev) =>
-      prev.map((a) => (a.id === albumId ? { ...a, favorite: !a.favorite } : a))
-    );
+    const album = albums.find((item) => item.id === albumId);
+    if (!album) return;
+    const favorite = !album.favorite;
+    setAlbums((prev) => prev.map((item) => item.id === albumId ? { ...item, favorite } : item));
+    setTracks((prev) => prev.map((track) => track.albumId === albumId ? { ...track, favorite } : track));
+    if (window.cadence) {
+      void window.cadence.setAlbumFavorite(albumId, favorite).then((library) => {
+        setTracks(library.tracks); setAlbums(library.albums); setWatchedFolders(library.folders);
+      }).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Could not save album favorite'));
+    }
   };
 
   const handlePlayDirectory = () => {
