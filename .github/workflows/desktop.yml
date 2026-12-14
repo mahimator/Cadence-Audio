@@ -1,0 +1,50 @@
+name: Cadence Desktop CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cadence-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check Electron source syntax
+        run: |
+          node --check electron/main.cjs
+          node --check electron/preload.cjs
+          node --check scripts/dev-electron.mjs
+
+      - name: Type-check renderer
+        run: npm run lint
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Package unpacked desktop app
+        run: npx electron-builder --dir --publish never
