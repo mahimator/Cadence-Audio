@@ -36,6 +36,7 @@ export interface Track {
   localFilePath?: string;
   sampleRate?: number | null;
   bitDepth?: number | null;
+  year?: number;
 }
 
 export interface Album {
