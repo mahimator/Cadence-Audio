@@ -42,7 +42,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
     return matchFolder && matchSub;
   });
 
-  const listToShow = folderTracks.length > 0 ? folderTracks : tracks;
+  const listToShow = folderTracks;
   const headingTitle = activeSubfolder ? activeSubfolder : folder.name;
 
   return (
@@ -116,7 +116,11 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
           <div className="col-span-1 text-right">Time</div>
         </div>
         <div className="divide-y divide-dark-outline-variant/20">
-          {listToShow.map((track) => {
+          {listToShow.length === 0 ? (
+            <div className="p-gutter-xl text-center font-body text-body-sm text-dark-on-surface-variant">
+              No supported audio files were found in this folder.
+            </div>
+          ) : listToShow.map((track) => {
             const isCurrent = track.id === currentTrackId;
             return (
               <button
