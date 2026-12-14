@@ -46,6 +46,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </p>
         </div>
 
+        {watchedFolders.length === 0 ? (
+          <div className="p-gutter-lg rounded-lg bg-dark-surface-container border border-dark-outline-variant/40 text-body-sm text-dark-on-surface-variant">
+            No folders are indexed yet. Use Add Folder in the sidebar to choose a music directory.
+          </div>
+        ) : (
         <div className="rounded-lg bg-dark-surface-container border border-dark-outline-variant/40 divide-y divide-dark-outline-variant/30">
           {watchedFolders.map((folder, idx) => (
             <div
@@ -92,6 +97,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Section 2: Honest desktop audio capabilities */}
