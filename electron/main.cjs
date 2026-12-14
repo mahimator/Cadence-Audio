@@ -138,6 +138,7 @@ async function metadataFor(filePath, root, existingFavorite = false) {
     lyrics: [],
     sampleRate: format.sampleRate || null,
     bitDepth: format.bitsPerSample || null,
+    year: common.year || 0,
   };
 }
 
@@ -160,7 +161,7 @@ function buildAlbums(tracks) {
       id,
       title: first.album,
       artist: first.artist,
-      year: 0,
+      year: first.year || 0,
       folder: first.folder,
       path: path.dirname(first.path),
       format: first.rate + ' ' + path.extname(first.path).slice(1).toUpperCase(),
