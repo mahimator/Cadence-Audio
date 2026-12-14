@@ -4,7 +4,7 @@ import { Track } from '../types/music';
 /**
  * Real Web Audio API engine supporting:
  * 1. Local audio files uploaded by the user (HTMLAudioElement -> MediaElementAudioSourceNode)
- * 2. Rich ambient synthesizer playback for the built-in lossless catalog
+ * 2. A small demo synthesizer for placeholder tracks in the browser preview
  * 3. Live 10-band BiquadFilterNode Equalizer & Master Gain volume control
  */
 class CadenceAudioEngine {
@@ -145,7 +145,7 @@ class CadenceAudioEngine {
       return;
     }
 
-    // Play ambient lossless synthesizer tailored to the track
+    // Play the demo synthesizer used by the browser preview
     this.currentMode = 'synth';
     const ctx = this.ensureContext();
     if (!ctx || !this.synthGain || ctx.state !== 'running') return;
