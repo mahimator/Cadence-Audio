@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative asset URLs are required when Electron loads dist/index.html via file://.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
