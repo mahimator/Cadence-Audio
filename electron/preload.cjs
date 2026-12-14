@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('cadence', {
   rescanFolder: folderId => ipcRenderer.invoke('library:rescan-folder', folderId),
   removeFolder: folderId => ipcRenderer.invoke('library:remove-folder', folderId),
   setFavorite: (trackId, favorite) => ipcRenderer.invoke('library:set-favorite', trackId, favorite),
+  setAlbumFavorite: (albumId, favorite) => ipcRenderer.invoke('library:set-album-favorite', albumId, favorite),
   getAudioUrl: filePath => ipcRenderer.invoke('audio:get-url', filePath),
   revealInFinder: filePath => ipcRenderer.invoke('shell:reveal', filePath),
   onLibraryUpdated: callback => {
