@@ -382,7 +382,7 @@ app.whenReady().then(async () => {
       const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
       const range = request.headers.get('range');
       if (range) {
-        const match = /^bytes=(\\d*)-(\\d*)$/.exec(range);
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
         if (!match) return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + stat.size } });
         const start = match[1] ? Number(match[1]) : 0;
         const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
