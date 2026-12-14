@@ -210,13 +210,16 @@ export default function App() {
       if (next) {
         audioEngine.setEqBands(audioSettings.eqBands);
         audioEngine.setVolume(audioSettings.volume);
-        audioEngine.playTrack(currentTrack, elapsedSec);
+        void audioEngine.playTrack(currentTrack, elapsedSec).catch((error: unknown) => {
+          setIsPlaying(false);
+          showToast(error instanceof Error ? error.message : 'Could not resume playback');
+        });
       } else {
         audioEngine.stopAll();
       }
       return next;
     });
-  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec]);
+  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec, showToast]);
 
   const handleNextTrack = useCallback(() => {
     if (tracks.length === 0) return;
@@ -306,9 +309,15 @@ export default function App() {
   };
 
   const handleToggleTrackFavorite = (trackId: string) => {
-    setTracks((prev) =>
-      prev.map((t) => (t.id === trackId ? { ...t, favorite: !t.favorite } : t))
-    );
+    const track = tracks.find((item) => item.id === trackId);
+    if (!track) return;
+    const favorite = !track.favorite;
+    setTracks((prev) => prev.map((item) => item.id === trackId ? { ...item, favorite } : item));
+    if (window.cadence && track.localFilePath) {
+      void window.cadence.setFavorite(trackId, favorite).catch((error: unknown) => {
+        showToast(error instanceof Error ? error.message : 'Could not save favorite');
+      });
+    }
   };
 
   const handleToggleAlbumFavorite = (albumId: string) => {
