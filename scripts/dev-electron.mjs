@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const server = spawn(npm, ['run', 'dev'], { stdio: 'inherit', env: process.env });
+const server = spawn(npm, ['run', 'dev'], { stdio: 'inherit', env: process.env, shell: process.platform === 'win32' });
 let electron;
 let stopping = false;
 
