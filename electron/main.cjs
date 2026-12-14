@@ -9,10 +9,10 @@ const AUDIO_EXTENSIONS = new Set(['.flac', '.wav', '.aiff', '.aif', '.alac', '.m
 const DEFAULT_ART = '';
 let mainWindow;
 let library = { folders: [], tracks: [], albums: [] };
-protocol.registerSchemesAsPrivileged([{
-  scheme: 'cadence-audio',
-  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
-}]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'cadence-audio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: 'cadence-art', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
 
 const watchers = new Map();
 const scanTimers = new Map();
@@ -108,9 +108,24 @@ async function metadataFor(filePath, root, existingFavorite = false) {
   const relativeDirectory = path.relative(root, path.dirname(filePath));
   const subfolder = relativeDirectory ? relativeDirectory.split(path.sep)[0] : 'Root';
   const picture = Array.isArray(common.picture) ? common.picture[0] : null;
-  const art = picture && picture.data && picture.format
-    ? 'data:' + picture.format + ';base64,' + Buffer.from(picture.data).toString('base64')
-    : DEFAULT_ART;
+  let art = DEFAULT_ART;
+  if (picture && picture.data && picture.format && picture.data.length <= 8 * 1024 * 1024) {
+    const imageExtensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    const imageExtension = imageExtensions[picture.format.toLowerCase()];
+    if (imageExtension) {
+      const imageBytes = Buffer.from(picture.data);
+      const imageId = idFor(imageBytes);
+      const artworkDirectory = path.join(app.getPath('userData'), 'artwork');
+      const artworkPath = path.join(artworkDirectory, imageId + '.' + imageExtension);
+      await fs.mkdir(artworkDirectory, { recursive: true });
+      try {
+        await fs.access(artworkPath);
+      } catch {
+        await fs.writeFile(artworkPath, imageBytes);
+      }
+      art = 'cadence-art://local/cover/' + imageId + '.' + imageExtension;
+    }
+  }
   const durationSec = Math.max(0, Math.round(format.duration || 0));
   const rate = [format.bitsPerSample ? format.bitsPerSample + '-bit' : null, format.sampleRate ? formatRate(format.sampleRate) : null].filter(Boolean).join(' / ') || 'Unknown quality';
   const codec = extension + (format.bitsPerSample && format.sampleRate ? ' ' + format.bitsPerSample + '/' + Math.round(format.sampleRate / 1000) : '');
@@ -393,6 +408,23 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   await readLibrary();
+  protocol.handle('cadence-art', async request => {
+    try {
+      const filename = path.basename(new URL(request.url).pathname);
+      const match = /^([a-f0-9]{16})\\.(jpg|png|webp|gif)$/.exec(filename);
+      if (!match) return new Response('Not found', { status: 404 });
+      const artworkPath = path.join(app.getPath('userData'), 'artwork', filename);
+      const stat = await fs.stat(artworkPath);
+      if (!stat.isFile()) return new Response('Not found', { status: 404 });
+      const mime = ({ jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' })[match[2]];
+      return new Response(Readable.toWeb(fsSync.createReadStream(artworkPath)), {
+        status: 200,
+        headers: { 'Content-Type': mime, 'Content-Length': String(stat.size), 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=31536000, immutable' },
+      });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
   protocol.handle('cadence-audio', async request => {
     try {
       const requestedPath = new URL(request.url).searchParams.get('path');
