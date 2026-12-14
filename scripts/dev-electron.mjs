@@ -31,6 +31,7 @@ try {
   const electronBin = process.platform === 'win32' ? 'node_modules/.bin/electron.cmd' : 'node_modules/.bin/electron';
   electron = spawn(electronBin, ['electron/main.cjs'], {
     stdio: 'inherit',
+    shell: process.platform === 'win32',
     env: { ...process.env, CADENCE_DEV_SERVER: 'http://127.0.0.1:3000' },
   });
   electron.on('exit', code => {
