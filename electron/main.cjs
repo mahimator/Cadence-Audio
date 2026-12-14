@@ -1,14 +1,19 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
+const { Readable } = require('node:stream');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { pathToFileURL } = require('node:url');
 
 const AUDIO_EXTENSIONS = new Set(['.flac', '.wav', '.aiff', '.aif', '.alac', '.m4a', '.mp3', '.ogg', '.opus', '.aac']);
 const DEFAULT_ART = '';
 let mainWindow;
 let library = { folders: [], tracks: [], albums: [] };
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'cadence-audio',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
+
 const watchers = new Map();
 const scanTimers = new Map();
 
@@ -320,7 +325,7 @@ function registerIpc() {
     if (!allowed || !AUDIO_EXTENSIONS.has(path.extname(absolute).toLowerCase())) {
       throw new Error('Audio file is outside the indexed library');
     }
-    return pathToFileURL(absolute).href;
+    return 'cadence-audio://local/audio?path=' + encodeURIComponent(absolute);
   });
   ipcMain.handle('shell:reveal', async (_event, requestedPath) => {
     if (typeof requestedPath !== 'string' || !path.isAbsolute(requestedPath)) return;
@@ -365,6 +370,36 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   await readLibrary();
+  protocol.handle('cadence-audio', async request => {
+    try {
+      const requestedPath = new URL(request.url).searchParams.get('path');
+      if (!requestedPath || !path.isAbsolute(requestedPath)) return new Response('Not found', { status: 404 });
+      const absolute = await fs.realpath(requestedPath);
+      const allowed = library.folders.some(folder => isInside(folder.path, absolute));
+      if (!allowed || !AUDIO_EXTENSIONS.has(path.extname(absolute).toLowerCase())) return new Response('Forbidden', { status: 403 });
+      const stat = await fs.stat(absolute);
+      const mime = ({ '.flac': 'audio/flac', '.wav': 'audio/wav', '.aiff': 'audio/aiff', '.aif': 'audio/aiff', '.alac': 'audio/mp4', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.aac': 'audio/aac' })[path.extname(absolute).toLowerCase()] || 'application/octet-stream';
+      const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+      const range = request.headers.get('range');
+      if (range) {
+        const match = /^bytes=(\\d*)-(\\d*)$/.exec(range);
+        if (!match) return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + stat.size } });
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= stat.size) {
+          return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + stat.size } });
+        }
+        headers['Content-Length'] = String(end - start + 1);
+        headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + stat.size;
+        return new Response(Readable.toWeb(fsSync.createReadStream(absolute, { start, end })), { status: 206, headers });
+      }
+      headers['Content-Length'] = String(stat.size);
+      return new Response(Readable.toWeb(fsSync.createReadStream(absolute)), { status: 200, headers });
+    } catch (error) {
+      console.warn('Cadence audio request failed:', error && error.message);
+      return new Response('Not found', { status: 404 });
+    }
+  });
   registerIpc();
   await restoreWatchers();
   createWindow();
