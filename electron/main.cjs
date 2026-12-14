@@ -267,16 +267,21 @@ async function watchFolder(folderPath) {
 }
 
 async function restoreWatchers() {
-  for (const folder of library.folders) {
+  for (const folder of [...library.folders]) {
     try {
-      if (fsSync.existsSync(folder.path)) {
+      if (fsSync.existsSync(folder.path) && fsSync.statSync(folder.path).isDirectory()) {
         await scanFolder(folder.path);
         await watchFolder(folder.path);
+      } else {
+        library.folders = library.folders.filter(item => item.id !== folder.id);
+        library.tracks = library.tracks.filter(track => track.folder !== folder.path);
       }
     } catch (error) {
       console.warn('Cadence could not restore folder:', folder.path, error && error.message);
     }
   }
+  rebuildFolders();
+  await saveLibrary();
   publishLibrary();
 }
 
@@ -307,6 +312,16 @@ function registerIpc() {
     const track = library.tracks.find(item => item.id === trackId);
     if (!track) throw new Error('Track is not in the library');
     track.favorite = Boolean(favorite);
+    rebuildFolders();
+    await saveLibrary();
+    publishLibrary();
+    return library;
+  });
+  ipcMain.handle('library:set-album-favorite', async (_event, albumId, favorite) => {
+    const matching = library.tracks.filter(item => item.albumId === albumId);
+    if (!matching.length) throw new Error('Album is not in the library');
+    for (const track of matching) track.favorite = Boolean(favorite);
+    rebuildFolders();
     await saveLibrary();
     publishLibrary();
     return library;
@@ -392,8 +407,8 @@ app.whenReady().then(async () => {
       if (range) {
         const match = /^bytes=(\d*)-(\d*)$/.exec(range);
         if (!match) return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + stat.size } });
-        const start = match[1] ? Number(match[1]) : 0;
-        const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+        const start = match[1] ? Number(match[1]) : (match[2] ? Math.max(0, stat.size - Number(match[2])) : 0);
+        const end = match[1] && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
         if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= stat.size) {
           return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + stat.size } });
         }
