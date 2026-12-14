@@ -33,6 +33,10 @@ export interface Track {
   synthRootHz?: number;
   synthMood?: 'warm' | 'bright' | 'deep' | 'jazz';
   localObjectUrl?: string;
+  localFilePath?: string;
+  sampleRate?: number | null;
+  bitDepth?: number | null;
+  year?: number;
 }
 
 export interface Album {

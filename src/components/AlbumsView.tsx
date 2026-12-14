@@ -36,6 +36,11 @@ export const AlbumsView: React.FC<AlbumsViewProps> = ({
         </span>
       </div>
 
+      {filtered.length === 0 ? (
+        <div className="p-gutter-xl rounded-lg bg-dark-surface-container border border-dark-outline-variant/30 text-center font-body text-body-sm text-dark-on-surface-variant">
+          {albums.length === 0 ? 'No albums indexed yet. Add a music folder from the sidebar.' : 'No albums match this search.'}
+        </div>
+      ) : (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-gutter-lg items-stretch">
         {filtered.map((album) => (
           <div
@@ -91,6 +96,7 @@ export const AlbumsView: React.FC<AlbumsViewProps> = ({
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };

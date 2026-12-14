@@ -1,5 +1,5 @@
 import React from 'react';
-import { EQ_FREQUENCIES, EQ_PRESETS, OUTPUT_DEVICES } from '../data/catalog';
+import { EQ_FREQUENCIES, EQ_PRESETS } from '../data/catalog';
 import { AudioSettings, WatchedFolder } from '../types/music';
 
 interface SettingsViewProps {
@@ -46,6 +46,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </p>
         </div>
 
+        {watchedFolders.length === 0 ? (
+          <div className="p-gutter-lg rounded-lg bg-dark-surface-container border border-dark-outline-variant/40 text-body-sm text-dark-on-surface-variant">
+            No folders are indexed yet. Use Add Folder in the sidebar to choose a music directory.
+          </div>
+        ) : (
         <div className="rounded-lg bg-dark-surface-container border border-dark-outline-variant/40 divide-y divide-dark-outline-variant/30">
           {watchedFolders.map((folder, idx) => (
             <div
@@ -92,79 +97,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ))}
         </div>
+        )}
       </section>
 
-      {/* Section 2: macOS CoreAudio Output */}
+      {/* Section 2: Honest desktop audio capabilities */}
       <section className="flex flex-col gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <h2 className="font-headline text-headline-md text-dark-on-surface">
             Audio Output &amp; Playback
           </h2>
           <p className="font-body text-body-sm text-dark-on-surface-variant">
-            Bit-perfect playback via macOS CoreAudio.
+            FLAC and other local files are decoded by the desktop media engine and sent to your system audio output.
+            Cadence currently uses the system default device. Bit-perfect output and exclusive sample-rate switching are not implemented.
           </p>
         </div>
 
         <div className="rounded-lg bg-dark-surface-container border border-dark-outline-variant/40 divide-y divide-dark-outline-variant/30">
-          <div className="p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+          <div className="p-gutter-lg flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col">
               <span className="font-title text-title-md text-dark-on-surface">Output Device</span>
               <span className="font-body text-body-sm text-dark-on-surface-variant">
-                Select your active macOS DAC or speakers
+                Managed by macOS. Change the active output in System Settings.
               </span>
             </div>
-            <select
-              aria-label="Output Device"
-              value={audioSettings.outputDevice}
-              onChange={(e) => onUpdateAudioSettings({ outputDevice: e.target.value })}
-              className="rounded-md bg-dark-surface-container-high border border-dark-outline-variant/60 text-body-md text-dark-on-surface px-gutter-md py-gutter-xs focus:outline-none focus:ring-2 focus:ring-dark-primary"
-            >
-              {OUTPUT_DEVICES.map((device) => (
-                <option key={device} value={device}>
-                  {device}
-                </option>
-              ))}
-            </select>
+            <span className="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high font-mono text-mono-sm text-dark-on-surface">
+              System Default
+            </span>
           </div>
 
           <div className="p-gutter-lg flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col">
-              <span className="font-title text-title-md text-dark-on-surface">
-                Exclusive Hog Mode
-              </span>
+              <span className="font-title text-title-md text-dark-on-surface">Exclusive Device Access</span>
               <span className="font-body text-body-sm text-dark-on-surface-variant">
-                Match hardware sample rate to each local file automatically
+                Not available in the current Electron audio pipeline.
               </span>
             </div>
-            <input
-              type="checkbox"
-              checked={audioSettings.exclusiveHogMode}
-              onChange={(e) =>
-                onUpdateAudioSettings({ exclusiveHogMode: e.target.checked })
-              }
-              aria-label="Exclusive Hog Mode"
-              className="w-5 h-5 rounded accent-accent bg-dark-surface-container-highest border-dark-outline-variant cursor-pointer"
-            />
+            <input type="checkbox" checked={false} disabled aria-label="Exclusive Device Access unavailable" className="w-5 h-5" />
           </div>
 
           <div className="p-gutter-lg flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col">
-              <span className="font-title text-title-md text-dark-on-surface">
-                Gapless Playback
-              </span>
+              <span className="font-title text-title-md text-dark-on-surface">Gapless Playback</span>
               <span className="font-body text-body-sm text-dark-on-surface-variant">
-                Pre-buffer next track in folder for seamless transitions
+                Track pre-buffering is not implemented yet.
               </span>
             </div>
-            <input
-              type="checkbox"
-              checked={audioSettings.gaplessPlayback}
-              onChange={(e) =>
-                onUpdateAudioSettings({ gaplessPlayback: e.target.checked })
-              }
-              aria-label="Gapless Playback"
-              className="w-5 h-5 rounded accent-accent bg-dark-surface-container-highest border-dark-outline-variant cursor-pointer"
-            />
+            <input type="checkbox" checked={false} disabled aria-label="Gapless Playback unavailable" className="w-5 h-5" />
           </div>
         </div>
       </section>

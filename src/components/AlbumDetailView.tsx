@@ -44,7 +44,7 @@ export const AlbumDetailView: React.FC<AlbumDetailViewProps> = ({
               {album.format}
             </span>
             <span className="font-body text-body-sm text-dark-on-surface-variant">
-              Local Album · {album.year}
+              Local Album · {album.year || 'Unknown year'}
             </span>
           </div>
           <h1 className="font-headline text-display-lg text-dark-on-surface text-balance">

@@ -139,8 +139,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="pt-gutter-lg border-t border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
         {activeView === 'settings' ? (
           <div className="flex items-center justify-between">
-            <span className="font-body text-body-sm text-dark-on-surface-variant">CoreAudio Engine</span>
-            <span className="font-mono text-mono-sm text-dark-tertiary">96 kHz</span>
+            <span className="font-body text-body-sm text-dark-on-surface-variant">Audio Output</span>
+            <span className="font-mono text-mono-sm text-dark-tertiary">System Default</span>
           </div>
         ) : (
           <div className="flex items-center justify-between">

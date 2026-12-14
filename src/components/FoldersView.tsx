@@ -24,13 +24,25 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
   const folder =
     watchedFolders.find((f) => f.path === activeFolderPath) || watchedFolders[0];
 
+  if (!folder) {
+    return (
+      <div className="p-gutter-xl rounded-lg bg-dark-surface-container border border-dark-outline-variant/30 text-center flex flex-col items-center gap-gutter-sm">
+        <span className="material-symbols-outlined text-3xl text-dark-on-surface-variant" aria-hidden="true">folder_open</span>
+        <h1 className="font-headline text-headline-md text-dark-on-surface">No music folders indexed</h1>
+        <p className="font-body text-body-sm text-dark-on-surface-variant">
+          Add a folder from the sidebar to scan your FLAC and other local audio files.
+        </p>
+      </div>
+    );
+  }
+
   const folderTracks = tracks.filter((t) => {
     const matchFolder = t.folder === folder.path;
     const matchSub = !activeSubfolder || t.subfolder === activeSubfolder;
     return matchFolder && matchSub;
   });
 
-  const listToShow = folderTracks.length > 0 ? folderTracks : tracks;
+  const listToShow = folderTracks;
   const headingTitle = activeSubfolder ? activeSubfolder : folder.name;
 
   return (
@@ -41,7 +53,7 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
             {headingTitle}
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant">
-            {folder.subfolders.length} subfolders · {folder.trackCount.toLocaleString()} audio files · Watching macOS FSEvents for changes
+            {folder.subfolders.length} subfolders · {folder.trackCount.toLocaleString()} audio files · Watching this folder for changes
           </p>
         </div>
         {activeSubfolder && (
@@ -104,7 +116,11 @@ export const FoldersView: React.FC<FoldersViewProps> = ({
           <div className="col-span-1 text-right">Time</div>
         </div>
         <div className="divide-y divide-dark-outline-variant/20">
-          {listToShow.map((track) => {
+          {listToShow.length === 0 ? (
+            <div className="p-gutter-xl text-center font-body text-body-sm text-dark-on-surface-variant">
+              No supported audio files were found in this folder.
+            </div>
+          ) : listToShow.map((track) => {
             const isCurrent = track.id === currentTrackId;
             return (
               <button

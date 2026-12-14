@@ -18,7 +18,6 @@ import {
   INITIAL_ALBUMS,
   INITIAL_TRACKS,
   INITIAL_WATCHED_FOLDERS,
-  OUTPUT_DEVICES,
 } from './data/catalog';
 import {
   Album,
@@ -36,21 +35,34 @@ interface HistoryEntry {
   folderPath?: string;
 }
 
+const IS_DESKTOP = typeof window !== 'undefined' && Boolean(window.cadence);
+
+const EMPTY_TRACK: Track = {
+  id: 'empty', trackNumber: '', title: 'Nothing playing', fileName: '', artist: 'Add a music folder to begin',
+  albumId: 'empty', album: 'Your library', folder: '', subfolder: '', path: '', format: '', rate: '', bitrate: '',
+  size: '', durationSec: 0, durationStr: '0:00', mood: 'all', favorite: false, art: '', lyrics: [],
+};
+
+const EMPTY_ALBUM: Album = {
+  id: 'empty', title: 'Your library', artist: 'Cadence', year: 0, folder: '', path: '', format: '',
+  totalSize: '0 B', totalDuration: '0 min', art: '', favorite: false,
+};
+
 export default function App() {
-  const [tracks, setTracks] = useState<Track[]>(INITIAL_TRACKS);
-  const [albums, setAlbums] = useState<Album[]>(INITIAL_ALBUMS);
-  const [watchedFolders, setWatchedFolders] = useState<WatchedFolder[]>(INITIAL_WATCHED_FOLDERS);
+  const [tracks, setTracks] = useState<Track[]>(IS_DESKTOP ? [] : INITIAL_TRACKS);
+  const [albums, setAlbums] = useState<Album[]>(IS_DESKTOP ? [] : INITIAL_ALBUMS);
+  const [watchedFolders, setWatchedFolders] = useState<WatchedFolder[]>(IS_DESKTOP ? [] : INITIAL_WATCHED_FOLDERS);
 
   const [history, setHistory] = useState<HistoryEntry[]>([{ view: 'home' }]);
   const [historyIdx, setHistoryIdx] = useState<number>(0);
 
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>('midnight-frequencies');
-  const [activeFolderPath, setActiveFolderPath] = useState<string>('~/Music/Lossless');
+  const [activeFolderPath, setActiveFolderPath] = useState<string>(IS_DESKTOP ? '' : '~/Music/Lossless');
   const [activeSubfolder, setActiveSubfolder] = useState<string | null>(null);
 
-  const [currentTrackId, setCurrentTrackId] = useState<string>(INITIAL_TRACKS[0].id);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [elapsedSec, setElapsedSec] = useState<number>(108);
+  const [currentTrackId, setCurrentTrackId] = useState<string>(IS_DESKTOP ? '' : INITIAL_TRACKS[0].id);
+  const [isPlaying, setIsPlaying] = useState<boolean>(!IS_DESKTOP);
+  const [elapsedSec, setElapsedSec] = useState<number>(IS_DESKTOP ? 0 : 108);
   const [shuffleEnabled, setShuffleEnabled] = useState<boolean>(false);
   const [repeatEnabled, setRepeatEnabled] = useState<boolean>(false);
 
@@ -68,9 +80,9 @@ export default function App() {
   const audioUnlockedRef = useRef<boolean>(false);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>({
-    outputDevice: OUTPUT_DEVICES[0],
-    exclusiveHogMode: true,
-    gaplessPlayback: true,
+    outputDevice: 'System Default',
+    exclusiveHogMode: false,
+    gaplessPlayback: false,
     eqPreset: 'Late Night Warmth',
     eqBands: [...EQ_PRESETS[0].bands],
     volume: 78,
@@ -80,9 +92,9 @@ export default function App() {
   const activeView = currentEntry.view;
 
   const currentTrack =
-    tracks.find((t) => t.id === currentTrackId) || tracks[0];
+    tracks.find((t) => t.id === currentTrackId) || tracks[0] || EMPTY_TRACK;
   const selectedAlbum =
-    albums.find((a) => a.id === selectedAlbumId) || albums[0];
+    albums.find((a) => a.id === selectedAlbumId) || albums[0] || EMPTY_ALBUM;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -130,6 +142,31 @@ export default function App() {
     }
   };
 
+
+  // Load the persisted desktop library and keep the UI in sync with folder watchers.
+  useEffect(() => {
+    const bridge = window.cadence;
+    if (!bridge) return;
+    let active = true;
+    const applyLibrary = (library: { tracks: Track[]; albums: Album[]; folders: WatchedFolder[] }) => {
+      if (!active) return;
+      setTracks(library.tracks);
+      setAlbums(library.albums);
+      setWatchedFolders(library.folders);
+      setCurrentTrackId((current) => library.tracks.some((track) => track.id === current) ? current : (library.tracks[0]?.id || ''));
+      if (library.tracks.length === 0) {
+        audioEngine.stopAll();
+        setIsPlaying(false);
+        setElapsedSec(0);
+      }
+    };
+    const unsubscribe = bridge.onLibraryUpdated(applyLibrary);
+    bridge.getLibrary().then(applyLibrary).catch((error: unknown) => {
+      showToast(error instanceof Error ? error.message : 'Could not load the local library');
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [showToast]);
+
   // Sync EQ & volume to Web Audio engine
   useEffect(() => {
     audioEngine.setEqBands(audioSettings.eqBands);
@@ -147,9 +184,12 @@ export default function App() {
       setIsPlaying(true);
       audioEngine.setEqBands(audioSettings.eqBands);
       audioEngine.setVolume(audioSettings.volume);
-      audioEngine.playTrack(track, startSec);
+      void audioEngine.playTrack(track, startSec).catch((error: unknown) => {
+        setIsPlaying(false);
+        showToast(error instanceof Error ? error.message : 'Could not play this audio file');
+      });
     },
-    [audioSettings.eqBands, audioSettings.volume]
+    [audioSettings.eqBands, audioSettings.volume, showToast]
   );
 
   const handlePlayTrack = useCallback(
@@ -163,21 +203,26 @@ export default function App() {
   );
 
   const handleTogglePlayPause = useCallback(() => {
+    if (tracks.length === 0) { showToast('Add a music folder before starting playback'); return; }
     audioUnlockedRef.current = true;
     setIsPlaying((prev) => {
       const next = !prev;
       if (next) {
         audioEngine.setEqBands(audioSettings.eqBands);
         audioEngine.setVolume(audioSettings.volume);
-        audioEngine.playTrack(currentTrack, elapsedSec);
+        void audioEngine.playTrack(currentTrack, elapsedSec).catch((error: unknown) => {
+          setIsPlaying(false);
+          showToast(error instanceof Error ? error.message : 'Could not resume playback');
+        });
       } else {
         audioEngine.stopAll();
       }
       return next;
     });
-  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec]);
+  }, [audioSettings.eqBands, audioSettings.volume, currentTrack, elapsedSec, showToast, tracks.length]);
 
   const handleNextTrack = useCallback(() => {
+    if (tracks.length === 0) return;
     const idx = tracks.findIndex((t) => t.id === currentTrackId);
     let nextIdx = (idx + 1) % tracks.length;
     if (shuffleEnabled && tracks.length > 1) {
@@ -194,6 +239,7 @@ export default function App() {
       audioEngine.seek(0);
       return;
     }
+    if (tracks.length === 0) return;
     const idx = tracks.findIndex((t) => t.id === currentTrackId);
     const prevIdx = (idx - 1 + tracks.length) % tracks.length;
     startPlaybackForTrack(tracks[prevIdx], 0);
@@ -204,16 +250,28 @@ export default function App() {
     audioEngine.seek(sec);
   };
 
-  // Simulated playback clock & track auto-advance
+  // File playback follows the real media clock; the built-in demo synth uses a UI clock.
   useEffect(() => {
     if (!isPlaying) return;
+    const isLocalFile = Boolean(currentTrack.localFilePath || currentTrack.localObjectUrl);
     const timer = window.setInterval(() => {
+      if (isLocalFile) {
+        const actualTime = audioEngine.getCurrentTime();
+        const actualDuration = audioEngine.getDuration() || currentTrack.durationSec;
+        setElapsedSec(actualTime);
+        if (actualDuration > 0 && actualTime >= actualDuration - 0.25) {
+          if (repeatEnabled) {
+            audioEngine.seek(0);
+            setElapsedSec(0);
+          } else {
+            handleNextTrack();
+          }
+        }
+        return;
+      }
       setElapsedSec((prev) => {
         if (prev + 1 >= currentTrack.durationSec) {
-          if (repeatEnabled) {
-            return 0;
-          }
-          // Advance cleanly on next tick
+          if (repeatEnabled) return 0;
           window.setTimeout(() => handleNextTrack(), 0);
           return 0;
         }
@@ -221,9 +279,10 @@ export default function App() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying, currentTrack.durationSec, repeatEnabled, handleNextTrack]);
+  }, [isPlaying, currentTrack.durationSec, currentTrack.localFilePath, currentTrack.localObjectUrl, repeatEnabled, handleNextTrack]);
 
   const handleShuffleLibrary = () => {
+    if (tracks.length === 0) { showToast('Add a music folder before shuffling'); return; }
     setShuffleEnabled(true);
     const randomTrack = tracks[Math.floor(Math.random() * tracks.length)];
     startPlaybackForTrack(randomTrack, 0);
@@ -250,18 +309,32 @@ export default function App() {
   };
 
   const handleToggleTrackFavorite = (trackId: string) => {
-    setTracks((prev) =>
-      prev.map((t) => (t.id === trackId ? { ...t, favorite: !t.favorite } : t))
-    );
+    const track = tracks.find((item) => item.id === trackId);
+    if (!track) return;
+    const favorite = !track.favorite;
+    setTracks((prev) => prev.map((item) => item.id === trackId ? { ...item, favorite } : item));
+    if (window.cadence && track.localFilePath) {
+      void window.cadence.setFavorite(trackId, favorite).catch((error: unknown) => {
+        showToast(error instanceof Error ? error.message : 'Could not save favorite');
+      });
+    }
   };
 
   const handleToggleAlbumFavorite = (albumId: string) => {
-    setAlbums((prev) =>
-      prev.map((a) => (a.id === albumId ? { ...a, favorite: !a.favorite } : a))
-    );
+    const album = albums.find((item) => item.id === albumId);
+    if (!album) return;
+    const favorite = !album.favorite;
+    setAlbums((prev) => prev.map((item) => item.id === albumId ? { ...item, favorite } : item));
+    setTracks((prev) => prev.map((track) => track.albumId === albumId ? { ...track, favorite } : track));
+    if (window.cadence) {
+      void window.cadence.setAlbumFavorite(albumId, favorite).then((library) => {
+        setTracks(library.tracks); setAlbums(library.albums); setWatchedFolders(library.folders);
+      }).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Could not save album favorite'));
+    }
   };
 
   const handlePlayDirectory = () => {
+    if (tracks.length === 0) { showToast('Add a music folder first'); return; }
     const folderTracks = tracks.filter(
       (t) =>
         t.folder === activeFolderPath &&
@@ -278,6 +351,17 @@ export default function App() {
   };
 
   const handleAddFolderClick = () => {
+    if (window.cadence) {
+      void window.cadence.addMusicFolder().then((library) => {
+        if (!library) return;
+        setTracks(library.tracks);
+        setAlbums(library.albums);
+        setWatchedFolders(library.folders);
+        if (library.tracks[0]) startPlaybackForTrack(library.tracks[0], 0);
+        showToast('Indexed ' + library.tracks.length + ' audio files');
+      }).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Could not add that folder'));
+      return;
+    }
     fileInputRef.current?.click();
   };
 
@@ -369,21 +453,37 @@ export default function App() {
   };
 
   const handleRescanFolder = (folderId: string) => {
-    setWatchedFolders((prev) =>
-      prev.map((f) =>
-        f.id === folderId ? { ...f, lastScanned: 'Last scanned just now' } : f
-      )
-    );
-    showToast('Folder rescanned via FSEvents');
+    if (window.cadence) {
+      void window.cadence.rescanFolder(folderId).then((library) => {
+        setTracks(library.tracks); setAlbums(library.albums); setWatchedFolders(library.folders);
+        showToast('Folder scan complete');
+      }).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Folder scan failed'));
+      return;
+    }
+    showToast('Folder rescanning is available in the desktop app');
   };
 
   const handleRemoveFolder = (folderId: string) => {
-    if (watchedFolders.length <= 1) {
-      showToast('At least one watched directory is required');
+    if (window.cadence) {
+      void window.cadence.removeFolder(folderId).then((library) => {
+        setTracks(library.tracks); setAlbums(library.albums); setWatchedFolders(library.folders);
+        if (!library.tracks.some((track) => track.id === currentTrackId)) {
+          audioEngine.stopAll(); setIsPlaying(false); setElapsedSec(0); setCurrentTrackId(library.tracks[0]?.id || '');
+        }
+        showToast('Folder removed from library');
+      }).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Could not remove folder'));
       return;
     }
     setWatchedFolders((prev) => prev.filter((f) => f.id !== folderId));
     showToast('Removed folder from library index');
+  };
+
+  const handleRevealPath = (filePath: string) => {
+    if (window.cadence) {
+      void window.cadence.revealInFinder(filePath).catch((error: unknown) => showToast(error instanceof Error ? error.message : 'Could not reveal this file'));
+    } else {
+      showToast('File location: ' + filePath);
+    }
   };
 
   const handleEqBandChange = (bandIdx: number, dbValue: number) => {
@@ -410,7 +510,7 @@ export default function App() {
   };
 
   const activeFolderBreadcrumb = activeSubfolder
-    ? `${watchedFolders.find((f) => f.path === activeFolderPath)?.name || 'Lossless'} / ${activeSubfolder}`
+    ? `${watchedFolders.find((f) => f.path === activeFolderPath)?.name || 'Library'} / ${activeSubfolder}`
     : watchedFolders.find((f) => f.path === activeFolderPath)?.name || 'Lossless';
 
   const showInspector =
@@ -458,7 +558,7 @@ export default function App() {
           onToggleInspector={() => setInspectorOpen((prev) => !prev)}
           selectedAlbum={selectedAlbum}
           onBackToAlbums={() => navigateTo({ view: 'albums' })}
-          onShowInFinder={(path) => showToast(`Revealed in macOS Finder: ${path}`)}
+          onShowInFinder={handleRevealPath}
           activeFolderBreadcrumb={activeFolderBreadcrumb}
           onPlayDirectory={handlePlayDirectory}
           onAddFolderClick={handleAddFolderClick}
@@ -565,7 +665,7 @@ export default function App() {
             queueTracks={tracks}
             onPlayTrack={handlePlayTrack}
             onSeek={handleSeek}
-            onShowInFinder={(path) => showToast(`Revealed in macOS Finder: ${path}`)}
+            onShowInFinder={handleRevealPath}
           />
         </div>
 
